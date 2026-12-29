@@ -36,6 +36,27 @@ const runCli = (args: string[], env: Record<string, string> = {}) => {
   };
 };
 
+// In-process Bun.serve cannot answer while Bun.spawnSync blocks the event loop
+// (Bun 1.3+ in CI deadlocks until the test timeout). Await the child instead.
+const runCliAsync = async (
+  args: string[],
+  env: Record<string, string> = {},
+) => {
+  const proc = Bun.spawn({
+    cmd: [process.execPath, cliPath, ...args],
+    cwd: repoRoot,
+    env: { ...envWithoutInputs(), ...env },
+    stdout: "pipe",
+    stderr: "pipe",
+  });
+  const [stdout, stderr, exitCode] = await Promise.all([
+    new Response(proc.stdout).text(),
+    new Response(proc.stderr).text(),
+    proc.exited,
+  ]);
+  return { exitCode, stdout, stderr };
+};
+
 const tempDirs: string[] = [];
 const makeTempDir = () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "contrib-snake-"));
@@ -174,7 +195,7 @@ describe("CLI output safety", () => {
       });
 
       try {
-        const res = runCli([
+        const res = await runCliAsync([
           "--platform=github",
           "--user=h1s97x",
           "--github_token=fake",
@@ -221,7 +242,7 @@ describe("CLI output safety", () => {
       });
 
       try {
-        const res = runCli([
+        const res = await runCliAsync([
           "--platform=github",
           "--user=h1s97x",
           "--github_token=fake",

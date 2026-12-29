@@ -77,10 +77,8 @@ CNB (`h1s97x/plugins/contrib-snake`) is the source of truth; GitHub
 
 - **CNB → GitHub**: `.cnb.yml` `main.push` syncs on every push (credentials come
   from the `h1s97x/secret-env` key repository).
-- **GitHub → CNB**: `.github/workflows/sync-cnb.yml` is the fallback for edits
-  made directly on GitHub. It needs a `CNB_TOKEN` repository secret on GitHub
-  with `repo-code:rw` (_Settings → Secrets and variables → Actions_); without it
-  the workflow skips with a notice instead of failing.
+- **GitHub → CNB**: there is no automatic GitHub → CNB workflow any more.
+  Edit on CNB (or run the CNB web trigger to pull the GitHub `main` when needed).
 - **Plugin image**: pushing a tag runs the `tag_push` pipeline in `.cnb.yml`,
   runs type-check/lint/tests first, and then builds and publishes
   `docker.cnb.cool/h1s97x/plugins/contrib-snake:latest`.
@@ -99,4 +97,4 @@ This project is open to contributions.
 
 Most tests are offline (they render synthetic grids and mock the platform
 APIs). One integration test fetches a real GitHub contribution graph and runs
-only when `GITHUB_TOKEN` is set (the GitHub Actions workflow provides it).
+only when `GITHUB_TOKEN` is set (pass it explicitly when running locally or in CI).

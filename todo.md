@@ -14,9 +14,10 @@
       `https://gitlab.com/users/{user}/calendar.json` 是用户主页接口，不是
       `/api/v4` 稳定 API，可能随 GitLab 版本变化。备选方案是改用
       `/api/v4/users/:id/events` 聚合事件并自行分页。
-- [ ] 给 `action.yml` 的新输入补离线覆盖：`platform` / `cnb_token` /
-      `gitlab_token` / `metric` / `days` / `base_url`；当前 CNB check 只跑
-      仓库内 bun 测试、类型检查与 lint。
+- [x] 给 `action.yml` 的新输入补离线覆盖：`platform` / `cnb_token` /
+      `gitlab_token` / `metric` / `days` / `base_url`（见
+      `src/__tests__/actionInputs.spec.ts`）；CNB check 跑仓库内 bun 测试、
+      类型检查与 lint。
 - [ ] 在真实 CNB 流水线里跑一次插件镜像
       `docker.cnb.cool/h1s97x/plugins/contrib-snake:latest`，确认能生成
       `snake.svg` / `snake-dark.svg`。

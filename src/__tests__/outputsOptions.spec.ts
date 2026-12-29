@@ -1,4 +1,4 @@
-import { parseEntry } from "../outputsOptions";
+import { parseEntry, parseOutputsOption } from "../outputsOptions";
 import { it, expect } from "bun:test";
 
 it("should parse options as json", () => {
@@ -56,3 +56,19 @@ it("should parse filename", () => {
     expect(parseEntry(entry)).toMatchSnapshot();
   }),
 );
+
+it("should reject invalid output entries instead of silently skipping them", () => {
+  expect(parseEntry("out.txt")).toBeNull();
+  expect(() => parseOutputsOption(["out.svg", "not-an-svg"])).toThrow(
+    /invalid output entry #2/,
+  );
+});
+
+it("should reject unknown palettes and malformed color_dots", () => {
+  expect(() => parseEntry("/out.svg?palette=github-darkk")).toThrow(
+    /unknown palette "github-darkk"/,
+  );
+  expect(() => parseEntry("/out.svg?color_dots=#000,#111,#222,#333")).toThrow(
+    /exactly 5/,
+  );
+});

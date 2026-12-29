@@ -1,15 +1,11 @@
 import type { Cell } from "./types";
 
 /**
- * get the contribution grid from a github user page
- *
- * use options.from=YYYY-MM-DD options.to=YYYY-MM-DD to get the contribution grid for a specific time range
- * or year=2019 as an alias for from=2019-01-01 to=2019-12-31
- *
- * otherwise return use the time range from today minus one year to today ( as seen in github profile page )
+ * get the contribution grid from a GitHub user's GraphQL contributionsCollection
+ * (the trailing year by default, as seen on the GitHub profile page)
  *
  * @param userName github user name
- * @param options
+ * @param options githubToken and optional GitHub API base url
  */
 export const getGithubUserContribution = async (
   userName: string,
@@ -52,34 +48,45 @@ export const getGithubUserContribution = async (
   if (!res.ok) throw new Error(await res.text().catch(() => res.statusText));
 
   const { data, errors } = (await res.json()) as {
-    data: GraphQLRes;
-    errors?: { message: string }[];
+    data?: GraphQLRes | null;
+    errors?: { message?: string }[];
   };
 
-  if (errors?.[0]) throw errors[0];
+  if (errors?.[0])
+    throw new Error(
+      errors[0].message || `GitHub GraphQL error for "${userName}"`,
+    );
 
-  return data.user.contributionsCollection.contributionCalendar.weeks.flatMap(
-    ({ contributionDays }, x) =>
-      contributionDays.map((d) => ({
-        x,
-        y: d.weekday,
-        date: d.date,
-        count: d.contributionCount,
-        level:
-          (d.contributionLevel === "FOURTH_QUARTILE" && 4) ||
-          (d.contributionLevel === "THIRD_QUARTILE" && 3) ||
-          (d.contributionLevel === "SECOND_QUARTILE" && 2) ||
-          (d.contributionLevel === "FIRST_QUARTILE" && 1) ||
-          0,
-      })),
+  const user = data?.user;
+  if (!user) throw new Error(`GitHub user "${userName}" not found`);
+
+  const weeks = user.contributionsCollection?.contributionCalendar?.weeks;
+  if (!Array.isArray(weeks))
+    throw new Error(
+      `Unexpected GitHub contributions response for "${userName}"`,
+    );
+
+  return weeks.flatMap(({ contributionDays }, x) =>
+    contributionDays.map((d) => ({
+      x,
+      y: d.weekday,
+      date: d.date,
+      count: d.contributionCount,
+      level:
+        (d.contributionLevel === "FOURTH_QUARTILE" && 4) ||
+        (d.contributionLevel === "THIRD_QUARTILE" && 3) ||
+        (d.contributionLevel === "SECOND_QUARTILE" && 2) ||
+        (d.contributionLevel === "FIRST_QUARTILE" && 1) ||
+        0,
+    })),
   );
 };
 
 type GraphQLRes = {
-  user: {
-    contributionsCollection: {
-      contributionCalendar: {
-        weeks: {
+  user?: {
+    contributionsCollection?: {
+      contributionCalendar?: {
+        weeks?: {
           contributionDays: {
             contributionCount: number;
             contributionLevel:
@@ -94,5 +101,5 @@ type GraphQLRes = {
         }[];
       };
     };
-  };
+  } | null;
 };

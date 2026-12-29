@@ -11,7 +11,15 @@ export type Output = {
 export const parseOutputsOption = (
   lines: string[],
   defaultPalette: keyof typeof palettes = "default",
-) => lines.map((line) => parseEntry(line, defaultPalette));
+): Output[] =>
+  lines.map((line, index) => {
+    const output = parseEntry(line, defaultPalette);
+    if (!output)
+      throw new Error(
+        `invalid output entry #${index + 1} "${line.trim()}": expected a .svg path with optional ?query or JSON options`,
+      );
+    return output;
+  });
 
 export const parseEntry = (
   entry: string,
@@ -48,14 +56,24 @@ export const parseEntry = (
   };
 
   {
-    const palette = palettes[sp.get("palette") as keyof typeof palettes];
-    if (palette) {
+    const paletteName = sp.get("palette");
+    if (paletteName !== null) {
+      const palette = palettes[paletteName as keyof typeof palettes];
+      if (!palette)
+        throw new Error(
+          `unknown palette "${paletteName}" (expected ${Object.keys(palettes).join(" | ")})`,
+        );
       Object.assign(drawOptions, palette);
     }
   }
 
   if (sp.has("color_dots")) {
-    const colors = sp.get("color_dots")!.split(/[,;]/);
+    const colors = sp
+      .get("color_dots")!
+      .split(/[,;]/)
+      .map((color) => color.trim());
+    if (colors.length !== 5 || colors.some((color) => !color))
+      throw new Error("color_dots expects exactly 5 comma-separated colors");
     drawOptions.colorDots = colors;
     drawOptions.colorEmpty = colors[0];
   }

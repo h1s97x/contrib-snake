@@ -116,6 +116,12 @@ Then embed it in your `README.md`:
 
 [example with cron job](https://github.com/h1s97x/h1s97x/blob/main/.github/workflows/snake.yml)
 
+At least one output path is required (`outputs`, or the legacy `svg_out_path`).
+If no output is configured, an output entry is invalid (for example missing the
+`.svg` suffix or using an unknown palette), or the fetched contribution calendar
+has no contribution data, the run fails with a non-zero exit code and leaves any
+existing SVG files untouched.
+
 ### CNB pipeline plugin
 
 This repository also builds a CNB Docker plugin. Pushing a tag publishes
@@ -146,7 +152,7 @@ main:
 | `platform` | `github` / `cnb` / `gitlab`                                           | `cnb`       |
 | `username` | user name; falls back to `CNB_BUILD_USER`                             | —           |
 | `token`    | platform token (`CNB_TOKEN` is injected in CNB pipelines)             | —           |
-| `days`     | contribution window in days                                           | `365`       |
+| `days`     | contribution window in days (CNB / GitLab; GitHub keeps the GraphQL trailing year) | `365` |
 | `metric`   | `score` / `commit` (CNB only)                                         | `score`     |
 | `theme`    | `light` / `dark` / `both`                                             | `both`      |
 | `output`   | base output file; `both` also writes `<name>-dark.svg`                | `snake.svg` |
@@ -174,10 +180,10 @@ bun src/cli.ts --platform=gitlab --user=someone \
   --output=dist/snake.svg?palette=gitlab-light
 ```
 
-Flags: `--platform`, `--user` (`--username`, legacy `--github_user`), `--token`,
-`--github_token`, `--metric`, `--days`, `--base_url`, `--output` (repeatable).
-The CLI also reads `INPUT_*` (GitHub Action) and `PLUGIN_*` (CNB plugin)
-environment variables.
+Flags use the `--name=value` form. Supported flags: `--platform`, `--user`
+(`--username`, legacy `--github_user`), `--token`, `--github_token`, `--metric`,
+`--days`, `--base_url`, `--output` (repeatable). The CLI also reads `INPUT_*`
+(GitHub Action) and `PLUGIN_*` (CNB plugin) environment variables.
 
 ### dark mode
 

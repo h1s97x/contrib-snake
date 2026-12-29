@@ -42,11 +42,18 @@ main:
 
 # 兜底分支：tag_push / web_trigger / issue.* 等事件
 $:
-  # Tag 推送时构建并发布 CNB Docker 插件镜像
+  # Tag 推送时先跑测试，再构建并发布 CNB Docker 插件镜像
   tag_push:
     - services:
         - docker
       stages:
+        - name: test
+          image: oven/bun:1.3
+          script:
+            - bun install
+            - bun run type
+            - bun run lint
+            - bun test
         - name: set docker tag
           script: echo -n "${CNB_DOCKER_REGISTRY}/${CNB_REPO_SLUG_LOWERCASE}:latest"
           exports:

@@ -11,17 +11,34 @@ const getInput = (name: string) =>
 const getPluginSetting = (name: string) =>
   process.env[`PLUGIN_${name.toUpperCase()}`] || "";
 
+const knownFlags = new Set([
+  "platform",
+  "user",
+  "username",
+  "github_user",
+  "token",
+  "github_token",
+  "metric",
+  "days",
+  "base_url",
+  "output",
+]);
+
 const parseArgs = (argv: string[]) => {
   const args: Record<string, string | string[]> = {};
   for (let i = 2; i < argv.length; i++) {
-    const m = argv[i].match(/^--([^=]+)(?:=(.*))?$/);
-    if (!m) continue;
-    const key = m[1];
-    const val = m[2] ?? "";
+    const arg = argv[i];
+    const m = arg.match(/^--([^=]+)=(.*)$/);
+    if (!m) throw new Error(`invalid argument "${arg}": expected --name=value`);
+    const [, key, val] = m;
+    if (!knownFlags.has(key)) throw new Error(`unknown option --${key}`);
     const cur = args[key];
     if (Array.isArray(cur)) cur.push(val);
-    else if (cur !== undefined) args[key] = [cur, val];
-    else args[key] = val;
+    else if (cur !== undefined) {
+      if (key !== "output")
+        throw new Error(`option --${key} specified more than once`);
+      args[key] = [cur, val];
+    } else args[key] = val;
   }
   return args;
 };
@@ -74,9 +91,25 @@ const main = async () => {
       ...tokenByPlatform[platform],
     ) ?? "";
 
-  const metric = read("metric") === "commit" ? "commit" : "score";
-  const daysRaw = Number(read("days") ?? 365);
-  const days = Number.isFinite(daysRaw) && daysRaw > 0 ? daysRaw : 365;
+  const metricValue = read("metric");
+  if (
+    metricValue !== undefined &&
+    metricValue !== "score" &&
+    metricValue !== "commit"
+  )
+    throw new Error(
+      `unsupported metric "${metricValue}" (expected score | commit)`,
+    );
+  const metric = metricValue === "commit" ? "commit" : "score";
+
+  const daysValue = read("days");
+  const daysRaw = daysValue === undefined ? 365 : Number(daysValue);
+  if (
+    daysValue !== undefined &&
+    (!/^\d+$/.test(daysValue) || !Number.isSafeInteger(daysRaw) || daysRaw <= 0)
+  )
+    throw new Error(`invalid days "${daysValue}": expected a positive integer`);
+  const days = daysRaw;
   const baseUrl = read("base_url") || undefined;
 
   const outputArgs: string[] = Array.isArray(args.output)
@@ -102,6 +135,16 @@ const main = async () => {
     .map((x) => x.trim())
     .filter(Boolean);
 
+  if (!outputsRaw.length)
+    throw new Error(
+      "no outputs configured (pass --output or set INPUT_OUTPUTS / INPUT_SVG_OUT_PATH / PLUGIN_OUTPUT / PLUGIN_OUTPUTS)",
+    );
+
+  const outputs = parseOutputsOption(
+    outputsRaw,
+    platform === "github" ? "default" : platform,
+  );
+
   const source: Source =
     platform === "github"
       ? { platform, username, githubToken: token, baseUrl }
@@ -109,20 +152,14 @@ const main = async () => {
         ? { platform, username, token, baseUrl, metric, days }
         : { platform, username, token, baseUrl, days };
 
-  const outputs = parseOutputsOption(
-    outputsRaw,
-    platform === "github" ? "default" : platform,
-  );
-
   const results = await generateSnakeAnimation(source, outputs);
 
   outputs.forEach((out, i) => {
     const result = results[i];
-    if (out?.filename && result) {
-      console.log(`writing to ${out.filename}`);
-      fs.mkdirSync(path.dirname(out.filename), { recursive: true });
-      fs.writeFileSync(out.filename, result);
-    }
+    if (!result) throw new Error(`failed to generate output "${out.filename}"`);
+    console.log(`writing to ${out.filename}`);
+    fs.mkdirSync(path.dirname(out.filename), { recursive: true });
+    fs.writeFileSync(out.filename, result);
   });
 };
 

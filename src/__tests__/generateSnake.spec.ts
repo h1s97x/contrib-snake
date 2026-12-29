@@ -14,7 +14,10 @@ const silent = (handler: () => void | Promise<void>) => async () => {
   }
 };
 
-it(
+const githubToken = process.env.GITHUB_TOKEN;
+const itWithGithub = githubToken ? it : it.skip;
+
+itWithGithub(
   "should generate contribution snake",
   silent(async () => {
     const entries = [
@@ -30,7 +33,7 @@ it(
       {
         platform: "github",
         username: "h1s97x",
-        githubToken: process.env.GITHUB_TOKEN!,
+        githubToken: githubToken!,
       },
       outputs,
     );

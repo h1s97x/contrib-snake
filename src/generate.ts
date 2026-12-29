@@ -17,20 +17,30 @@ export type Output = {
 
 export const generateSnakeAnimation = async (
   source: Source,
-  outputs: (Output | null)[],
+  outputs: Output[],
 ) => {
+  if (!outputs.length) throw new Error("no outputs configured");
+
   console.log(`🎣 fetching user contribution from ${source.platform}`);
   const cells = await getContribution(source);
+  if (!cells.length || !cells.some((cell) => cell.level > 0))
+    throw new Error(
+      `No contribution data found for "${source.username}" on ${source.platform}; refusing to overwrite existing output files`,
+    );
+
   const grid = cellsToGrid(cells);
   const snake = snake4;
 
   console.log("📡 computing best route");
-  const chain = getBestRoute(grid, snake)!;
-  chain.push(...getPathToPose(chain.slice(-1)[0], snake)!);
+  const chain = getBestRoute(grid, snake);
+  const tail = chain[chain.length - 1];
+  if (!tail) throw new Error("failed to compute snake route");
+  const returnPath = getPathToPose(tail, snake);
+  if (!returnPath) throw new Error("failed to compute snake return path");
+  chain.push(...returnPath);
 
   return Promise.all(
     outputs.map(async (out, i) => {
-      if (!out) return;
       const { drawOptions, animationOptions } = out;
       console.log(`🖌 creating svg (outputs[${i}])`);
       const { createSvg } = await import("./render/index");

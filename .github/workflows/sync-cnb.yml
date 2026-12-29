@@ -30,8 +30,14 @@ jobs:
           fi
 
           set -e
-          auth="Authorization: Basic $(printf '%s' "cnb:${CNB_TOKEN}" | base64 -w0)"
-          git -c http.extraHeader="$auth" clone \
+          # 凭据只通过子进程环境变量传入，且限定到 CNB 域名，避免出现在命令行参数/日志中
+          cnb_git() {
+            GIT_CONFIG_COUNT=1 \
+            GIT_CONFIG_KEY_0="http.https://cnb.cool/.extraheader" \
+            GIT_CONFIG_VALUE_0="Authorization: Basic $(printf '%s' "cnb:${CNB_TOKEN}" | base64 -w0)" \
+            git "$@"
+          }
+          cnb_git clone \
             https://cnb.cool/h1s97x/plugins/contrib-snake.git cnb-dst
           cd cnb-dst
 
@@ -48,7 +54,7 @@ jobs:
           git -c user.name="github-actions[bot]" \
             -c user.email="github-actions[bot]@users.noreply.github.com" \
             commit -m "chore: sync from github"
-          if ! git -c http.extraHeader="$auth" push origin HEAD:main; then
+          if ! cnb_git push origin HEAD:main; then
             echo "::error::推送 CNB 失败，请检查 CNB_TOKEN 是否具备 repo-code:rw"
             exit 1
           fi

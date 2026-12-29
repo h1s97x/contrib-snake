@@ -1,12 +1,12 @@
 # Contributing
 
-Thanks for your interest in improving **snk**! This document explains how to
+Thanks for your interest in improving **contrib-snake**! This document explains how to
 set up a development environment, run the project, and what to expect when you
 open an issue or a pull request.
 
 ## Development setup
 
-snk is built with [Bun](https://bun.sh). Generating a snake from a real
+contrib-snake is built with [Bun](https://bun.sh). Generating a snake from a real
 contribution graph also requires a token for the platform you query.
 
 ```bash
@@ -81,8 +81,9 @@ CNB (`h1s97x/plugins/contrib-snake`) is the source of truth; GitHub
   made directly on GitHub. It needs a `CNB_TOKEN` repository secret on GitHub
   with `repo-code:rw` (_Settings → Secrets and variables → Actions_); without it
   the workflow skips with a notice instead of failing.
-- **Plugin image**: pushing a tag runs the `tag_push` pipeline in `.cnb.yml` and
-  publishes `docker.cnb.cool/h1s97x/plugins/contrib-snake:latest`.
+- **Plugin image**: pushing a tag runs the `tag_push` pipeline in `.cnb.yml`,
+  runs type-check/lint/tests first, and then builds and publishes
+  `docker.cnb.cool/h1s97x/plugins/contrib-snake:latest`.
 
 ## Contribution policy
 
@@ -97,5 +98,5 @@ This project is open to contributions.
 ## Running the tests
 
 Most tests are offline (they render synthetic grids and mock the platform
-APIs). One integration test fetches a real GitHub contribution graph and
-therefore needs `GITHUB_TOKEN` to pass.
+APIs). One integration test fetches a real GitHub contribution graph and runs
+only when `GITHUB_TOKEN` is set (the GitHub Actions workflow provides it).

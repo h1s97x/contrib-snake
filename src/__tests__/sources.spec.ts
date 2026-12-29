@@ -1,6 +1,6 @@
 import { expect, it } from "bun:test";
 import { generateSnakeAnimation } from "../generate";
-import { parseEntry } from "../outputsOptions";
+import { parseOutputsOption } from "../outputsOptions";
 import { cellsFromDailyCounts, dateKey } from "../sources/daily";
 import { getCnbUserContribution } from "../sources/cnb";
 import { getGitlabUserContribution } from "../sources/gitlab";
@@ -102,9 +102,72 @@ it("renders an svg through the platform dispatch", async () => {
     async () => {
       const [svg] = await generateSnakeAnimation(
         { platform: "github", username: "h1s97x", githubToken: "fake" },
-        [parseEntry("out.svg")],
+        parseOutputsOption(["out.svg"]),
       );
       expect(svg).toContain("<svg");
+    },
+  );
+});
+
+it("rejects an empty contribution calendar", async () => {
+  await withFetch(
+    () => ({
+      data: {
+        user: {
+          contributionsCollection: { contributionCalendar: { weeks: [] } },
+        },
+      },
+    }),
+    async () => {
+      await expect(
+        generateSnakeAnimation(
+          { platform: "github", username: "h1s97x", githubToken: "fake" },
+          parseOutputsOption(["out.svg"]),
+        ),
+      ).rejects.toThrow(/No contribution data found/);
+    },
+  );
+});
+
+it("rejects an all-zero contribution calendar", async () => {
+  const weeks = Array.from({ length: 8 }, (_, x) => ({
+    contributionDays: Array.from({ length: 7 }, (_, y) => ({
+      contributionCount: 0,
+      contributionLevel: "NONE",
+      weekday: y,
+      date: `2026-01-${String(x * 7 + y + 1).padStart(2, "0")}`,
+    })),
+  }));
+  await withFetch(
+    () => ({
+      data: {
+        user: {
+          contributionsCollection: { contributionCalendar: { weeks } },
+        },
+      },
+    }),
+    async () => {
+      await expect(
+        generateSnakeAnimation(
+          { platform: "github", username: "h1s97x", githubToken: "fake" },
+          parseOutputsOption(["out.svg"]),
+        ),
+      ).rejects.toThrow(/No contribution data found/);
+    },
+  );
+});
+
+it("reports a missing GitHub user clearly", async () => {
+  await withFetch(
+    () => ({ data: { user: null } }),
+    async () => {
+      await expect(
+        getContribution({
+          platform: "github",
+          username: "missing-user",
+          githubToken: "fake",
+        }),
+      ).rejects.toThrow(/GitHub user "missing-user" not found/);
     },
   );
 });
